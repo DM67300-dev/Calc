@@ -26,12 +26,24 @@
   header{
     background:var(--accent); color:var(--accent-ink);
     padding:calc(env(safe-area-inset-top) + 8px) 12px 8px;
-    display:flex; align-items:center; gap:8px; font-weight:600;
+    display:flex; flex-direction:column; gap:6px; font-weight:600;
   }
-  header h1{font-size:17px; margin:0; flex:1; letter-spacing:.3px}
-  #ver{font-size:11px; font-weight:500; opacity:.6; margin-left:4px}
-  .chip{font-size:12px; font-weight:700; padding:4px 9px; border-radius:999px; background:rgba(0,0,0,.12); border:none; color:inherit; font-family:inherit}
-  .chip.off{visibility:hidden}
+  /* Menu principal : trois boutons côte à côte */
+  #menu{display:grid; grid-template-columns:repeat(3,1fr); gap:6px}
+  #menu button{border:none; border-radius:10px; background:rgba(0,0,0,.08); color:inherit; height:38px; padding:0 4px;
+    font:600 14px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; display:flex; align-items:center; justify-content:center; gap:5px; white-space:nowrap}
+  #menu button.on{background:#fff; box-shadow:0 1px 2px rgba(0,0,0,.14)}
+  #menu button:active{filter:brightness(.92)}
+  #menu svg{width:16px; height:16px; flex:none}
+  @media (max-width:350px){ #menu svg{display:none} #menu button{font-size:13px} }
+  #bar{display:flex; align-items:center; gap:8px; min-height:24px}
+  #ver{font-size:11px; font-weight:500; opacity:.6}
+  header .sp{flex:1}
+  body[data-app=graph] #clrBtn, body[data-app=graph] #history{display:none}
+  body[data-app=calc] #graphView, body[data-app=calc] #lbl{display:none}
+  .chip{white-space:nowrap; font-size:12px; font-weight:700; padding:4px 9px; border-radius:999px; background:rgba(0,0,0,.12); border:none; color:inherit; font-family:inherit}
+  .chip.off{display:none}
+  #clrBtn svg{width:15px; height:15px; display:block}
 
   /* Historique */
   #history{flex:1; overflow-y:auto; background:var(--panel); -webkit-overflow-scrolling:touch}
@@ -47,7 +59,9 @@
   .frac>span:last-child{padding:0 3px}
 
   /* Saisie 2D */
-  #line{position:relative; border-top:2px solid var(--accent-strong); background:var(--panel)}
+  #line{position:relative; border-top:2px solid var(--accent-strong); background:var(--panel); display:flex; align-items:center}
+  #lbl{flex:none; padding-left:14px; font:italic 22px Georgia,'Times New Roman',serif; white-space:nowrap}
+  #disp{flex:1; min-width:0}
   #disp{
     min-height:64px; padding:8px 14px; font-size:28px; color:var(--ink);
     display:flex; align-items:center; overflow-x:auto; overflow-y:hidden; white-space:nowrap; cursor:text;
@@ -56,6 +70,7 @@
   .row.empty{min-width:.6em; min-height:.95em; border:1.5px dashed #b5bac4; border-radius:3px; margin:0 .06em; justify-content:center}
   .ch{display:inline-block}
   .ch.op{margin:0 .14em}
+  .ch.var{font-family:Georgia,'Times New Roman',serif; font-style:italic; padding:0 .03em}
   .fr{display:inline-flex; flex-direction:column; align-items:center; margin:0 .12em}
   .fr>.num{align-self:stretch; justify-content:center; border-bottom:1.6px solid currentColor; padding:0 .15em .06em}
   .fr>.den{justify-content:center; padding:.06em .15em 0}
@@ -91,6 +106,7 @@
   .k.fn{background:var(--k-fn); font-size:17px}
   .k.op{background:var(--k-op); font-size:23px}
   .k.num{background:var(--k-num); font-size:23px}
+  .k.xk>span:last-child{font:italic 25px Georgia,'Times New Roman',serif}
   .k.exe{background:var(--accent); color:var(--accent-ink); font-weight:700; font-size:18px}
   .k.shift.on{background:var(--accent); color:var(--accent-ink)}
   .k .l2{position:absolute; top:3px; left:0; right:0; font-size:10.5px; color:var(--accent); font-weight:600; line-height:1}
@@ -102,15 +118,32 @@
 <body>
 <div id="app">
   <header>
-    <h1>Calculs <span id="ver"></span></h1>
-    <span id="shChip" class="chip off">2nde</span>
-    <button id="modeBtn" class="chip">RAD</button>
-    <button id="clrBtn" class="chip">Effacer</button>
-    <button id="updBtn" class="chip" aria-label="Mettre à jour" title="Mettre à jour">↻</button>
+    <nav id="menu">
+      <button data-app="calc" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="2.5" width="14" height="19" rx="2.5"/><path d="M8 7h8M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 16h.01M12 16h.01M15.5 16h.01"/></svg>Calculatrice</button>
+      <button data-app="graph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 20h18M4 3v17"/><path d="M5 17c3-1 4-10 7-10s4 7 8 5"/></svg>Graphes</button>
+      <button id="updBtn" aria-label="Mettre à jour"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.4-5.7M20 4v5h-5"/></svg><span id="updTxt">Mise à jour</span></button>
+    </nav>
+    <div id="bar">
+      <button id="modeBtn" class="chip">DEG</button>
+      <span id="shChip" class="chip off">2nde</span>
+      <span class="sp"></span>
+      <span id="ver"></span>
+      <button id="clrBtn" class="chip" aria-label="Effacer l'historique" title="Effacer l'historique"></button>
+    </div>
   </header>
   <div id="history"></div>
+  <div id="graphView">
+    <div id="gTabs"><button data-s="list" class="on">Fonctions</button><button data-s="plot">Graphe</button></div>
+    <div id="gList"></div>
+    <div id="gPlot">
+      <canvas id="gCanvas"></canvas>
+      <div id="gInfo"></div>
+      <div id="gCtl"><button data-z="in" aria-label="Zoom avant">+</button><button data-z="out" aria-label="Zoom arrière">−</button><button data-z="auto">Auto</button><button data-z="reset" aria-label="Fenêtre standard">⌂</button></div>
+    </div>
+  </div>
   <div id="line">
     <div id="err"></div>
+    <span id="lbl"></span>
     <div id="disp" aria-label="Expression"></div>
   </div>
   <div id="pad"></div>
@@ -123,7 +156,7 @@ const NAMES = [
   ['arcsin','func','asin'],['arccos','func','acos'],['arctan','func','atan'],
   ['sin','func','sin'],['cos','func','cos'],['tan','func','tan'],
   ['sqrt','func','sqrt'],['cbrt','func','cbrt'],['exp','func','exp'],['abs','func','abs'],
-  ['log','func','log'],['ln','func','ln'],['Ans','ans'],
+  ['log','func','log'],['ln','func','ln'],['Ans','ans'],['x','var'],
   ['√','func','sqrt'],['∛','func','cbrt'],['π','const',Math.PI],['e','const',Math.E],
 ];
 const OPS = {'+':'+','-':'-','−':'-','*':'*','×':'*','·':'*','/':'/','÷':'/','^':'^','(':'(',')':')','!':'!','%':'%','²':'²','°':'°'};
@@ -151,6 +184,7 @@ function tokenize(s){
     if(nm){
       if(nm[1]==='func') t.push({type:'func', v:nm[2]});
       else if(nm[1]==='const') t.push({type:'const', v:nm[2]});
+      else if(nm[1]==='var') t.push({type:'var'});
       else t.push({type:'ans'});
       i+=nm[0].length; continue;
     }
@@ -164,7 +198,7 @@ function parse(tokens){
   let p=0;
   const peek=()=>tokens[p], next=()=>tokens[p++];
   const isOp=v=>{const k=peek(); return k && k.type==='op' && k.v===v;};
-  const startsPrimary=k=>k && (k.type==='num'||k.type==='const'||k.type==='func'||k.type==='ans'||(k.type==='op'&&k.v==='('));
+  const startsPrimary=k=>k && (k.type==='num'||k.type==='const'||k.type==='func'||k.type==='ans'||k.type==='var'||(k.type==='op'&&k.v==='('));
   function closeParen(){ if(isOp(')')) next(); else if(p<tokens.length) throw new Error(SYN); }
   function expr(){
     let n=term();
@@ -206,6 +240,7 @@ function parse(tokens){
     if(!k) throw new Error(SYN);
     if(k.type==='num'||k.type==='const') return {k:'num', v:k.v};
     if(k.type==='ans') return {k:'ans'};
+    if(k.type==='var') return {k:'var'};
     if(k.type==='op' && k.v==='('){ const n=expr(); closeParen(); return n; }
     if(k.type==='func'){
       let a;
@@ -237,6 +272,7 @@ function ev(n,ctx){
   switch(n.k){
     case 'num': return n.v;
     case 'ans': return ctx.ans;
+    case 'var': if(ctx.x===undefined) throw new Error("x s'utilise dans Graphes"); return ctx.x;
     case 'add': return ev(n.a,ctx)+ev(n.b,ctx);
     case 'sub': return ev(n.a,ctx)-ev(n.b,ctx);
     case 'mul': return ev(n.a,ctx)*ev(n.b,ctx);
@@ -444,7 +480,7 @@ function renderRow(row, ia){
 function renderItem(it, ia){
   switch(it.t){
     case 'c': {
-      const cls='ch'+((it.v==='('||it.v===')')?' pp':'')+(OPCH.includes(it.v)?' op':'');
+      const cls='ch'+((it.v==='('||it.v===')')?' pp':'')+(OPCH.includes(it.v)?' op':'')+(it.v==='x'?' var':'');
       return el(cls, it.v);
     }
     case 'frac': {
@@ -501,7 +537,9 @@ if(!hist){ // reprise de l'historique de la v1 (expressions en texte)
   hist=store.get('calc.history',[]).map(h=>({tree:Array.from(h.expr), val:h.val}));
   store.set('calc.h2',hist);
 }
-let mode=store.get('calc.mode','rad');
+// Degrés par défaut (v2.5) : on bascule une seule fois les installations existantes
+if(!store.get('calc.degDefault',false)){ store.set('calc.mode','deg'); store.set('calc.degDefault',true); }
+let mode=store.get('calc.mode','deg');
 let ans=Number(store.get('calc.ans','0'));
 let shift=false;
 
@@ -519,6 +557,7 @@ function buildPad(){
   padEl.innerHTML='';
   for(const row of KEYS) for(let k of row){
     if(typeof k==='string') k={l:k,a:['c',k],c:'num'};
+    if(app==='graph' && k.l==='Ans') k={l:'x',a:['c','x'],l2:'Ans',a2:['c','Ans'],c:'num xk'};
     const b=document.createElement('button');
     b.className='k '+(k.c||'fn')+(k.l2?' has2':'');
     if(k.a==='shift' && shift) b.classList.add('on');
@@ -539,7 +578,7 @@ function refreshShift(){ document.body.classList.toggle('sh',shift); $('shChip')
 function act(a){
   const [k,v]=Array.isArray(a)?a:[a];
   const wantsAns = ['sq','pow','frac'].includes(k) || (k==='c' && ['!','%','×','+'].includes(v));
-  if(wantsAns && cur.row===root && root.items.length===0 && hist.length) insChar('Ans');
+  if(app==='calc' && wantsAns && cur.row===root && root.items.length===0 && hist.length) insChar('Ans');
   switch(k){
     case 'c': insChar(v); break;
     case 'sq': { const p=newStruct('pow'); fromJ(['2'],p.exp); insItems([p]); break; }
@@ -554,8 +593,8 @@ function act(a){
     case 'up': moveUp(); break;
     case 'down': moveDown(); break;
     case 'del': del(); break;
-    case 'clear': root=Row(null); cur={row:root,i:0}; break;
-    case 'exe': exe(); return;
+    case 'clear': root=Row(null); cur={row:root,i:0}; if(app==='graph') Graph.onClear(); break;
+    case 'exe': if(app==='graph') Graph.exe(); else exe(); return;
   }
   render();
 }
@@ -630,12 +669,27 @@ histEl.addEventListener('click',e=>{
   render();
 });
 
-$('modeBtn').addEventListener('click',()=>{ mode=mode==='rad'?'deg':'rad'; store.set('calc.mode',mode); $('modeBtn').textContent=mode.toUpperCase(); });
+$('modeBtn').addEventListener('click',()=>{ mode=mode==='rad'?'deg':'rad'; store.set('calc.mode',mode); $('modeBtn').textContent=mode.toUpperCase(); if(app==='graph') Graph.modeChanged(); });
+// Chaque application garde sa propre ligne de saisie
+let app='calc';
+const editors={};
+function switchApp(a){
+  if(a===app || !window.Graph) return;
+  editors[app]={root,cur};
+  const e=editors[a]; if(e){ root=e.root; cur=e.cur; } else { root=Row(null); cur={row:root,i:0}; }
+  app=a; store.set('calc.app',a); document.body.dataset.app=a;
+  document.querySelectorAll('#menu button[data-app]').forEach(b=>b.classList.toggle('on',b.dataset.app===a));
+  if(a==='graph') Graph.enter(); else Graph.leave();
+  buildPad(); render();
+}
+document.querySelectorAll('#menu button[data-app]').forEach(b=>b.addEventListener('click',()=>switchApp(b.dataset.app)));
+const TRASH="<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><path d='M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6'/></svg>";
+$('clrBtn').innerHTML=TRASH;
 let clrArm=null;
 $('clrBtn').addEventListener('click',()=>{
   const b=$('clrBtn');
-  if(!clrArm){ b.textContent='Confirmer ?'; clrArm=setTimeout(()=>{ b.textContent='Effacer'; clrArm=null; },2500); return; }
-  clearTimeout(clrArm); clrArm=null; b.textContent='Effacer';
+  if(!clrArm){ b.textContent='Vider ?'; clrArm=setTimeout(()=>{ b.innerHTML=TRASH; clrArm=null; },2500); return; }
+  clearTimeout(clrArm); clrArm=null; b.innerHTML=TRASH;
   hist=[]; store.set('calc.h2',hist); renderHist();
 });
 // Clavier physique (PC ou clavier Bluetooth)
@@ -646,13 +700,14 @@ document.addEventListener('keydown',e=>{
   else if(/^[0-9.()+!%]$/.test(k)) act(['c',k]);
   else if(k==='*') act(['c','×']);
   else if(k==='-') act(['c','−']);
+  else if(k==='x' && app==='graph') act(['c','x']);
 });
 
 // Mise à jour forcée : vide les caches, désinstalle le service worker, recharge depuis le serveur
-const APP_VERSION='2.2';
+const APP_VERSION='2.6';
 $('ver').textContent='v'+APP_VERSION;
 $('updBtn').addEventListener('click',async()=>{
-  const b=$('updBtn'); b.textContent='…'; b.disabled=true;
+  const b=$('updBtn'); $('updTxt').textContent='Chargement…'; b.disabled=true;
   try{
     if('caches' in window){ const ks=await caches.keys(); await Promise.all(ks.map(k=>caches.delete(k))); }
     if('serviceWorker' in navigator){ const rs=await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(r=>r.unregister())); }
@@ -661,11 +716,13 @@ $('updBtn').addEventListener('click',async()=>{
 });
 
 $('modeBtn').textContent=mode.toUpperCase();
+document.body.dataset.app='calc';
 buildPad(); renderHist(); render();
 
 if('serviceWorker' in navigator && (location.protocol==='https:' || location.hostname==='localhost')){
   navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 </script>
+<script src="graph.js"></script>
 </body>
 </html>

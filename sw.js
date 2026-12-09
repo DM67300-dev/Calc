@@ -1,7 +1,7 @@
 // Service worker : la page est chargée depuis le réseau quand c'est possible
 // (les mises à jour arrivent seules), et depuis le cache hors ligne.
-const CACHE = 'calc-v4';
-const ASSETS = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
+const CACHE = 'calc-v8';
+const ASSETS = ['./', './index.html', './manifest.webmanifest', './graph.js', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
