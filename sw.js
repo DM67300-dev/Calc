@@ -1,6 +1,6 @@
 // Service worker : la page est chargée depuis le réseau quand c'est possible
 // (les mises à jour arrivent seules), et depuis le cache hors ligne.
-const CACHE = 'calc-v2';
+const CACHE = 'calc-v4';
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -18,10 +18,12 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
+  // cache:'no-cache' oblige le navigateur à revérifier auprès du serveur (pas de copie HTTP périmée)
+  const sameOrigin = new URL(req.url).origin === location.origin;
   e.respondWith(
-    fetch(req)
+    fetch(req, sameOrigin ? {cache:'no-cache'} : undefined)
       .then(res => {
-        if (res.ok && new URL(req.url).origin === location.origin) {
+        if (res.ok && sameOrigin) {
           const copy = res.clone();
           caches.open(CACHE).then(c => c.put(req, copy));
         }

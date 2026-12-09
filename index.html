@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#f2a33a">
+<meta name="theme-color" content="#9cd2f2">
 <title>Calculs</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
@@ -11,7 +11,7 @@
 <style>
   :root{
     --bg:#eef0f4; --panel:#ffffff; --ink:#1d2129; --muted:#7a8190; --line:#e3e6ec;
-    --accent:#f2a33a; --accent-ink:#1d2129;
+    --accent:#9cd2f2; --accent-ink:#16324a; --accent-strong:#3a9bd9;
     --pad:#1f232b; --k-fn:#2e333d; --k-op:#3a404c; --k-num:#4a515f; --k-txt:#ffffff;
     --err:#d64545;
   }
@@ -29,6 +29,7 @@
     display:flex; align-items:center; gap:8px; font-weight:600;
   }
   header h1{font-size:17px; margin:0; flex:1; letter-spacing:.3px}
+  #ver{font-size:11px; font-weight:500; opacity:.6; margin-left:4px}
   .chip{font-size:12px; font-weight:700; padding:4px 9px; border-radius:999px; background:rgba(0,0,0,.12); border:none; color:inherit; font-family:inherit}
   .chip.off{visibility:hidden}
 
@@ -40,13 +41,13 @@
   .expr{font-size:20px; color:var(--ink)}
   .res{font-size:23px; text-align:right; color:var(--ink); font-weight:500}
   .res .eq{color:var(--muted); margin:0 8px; font-weight:400}
-  .tap{background:#fff3df; border-radius:6px}
+  .tap{background:#e4f3fc; border-radius:6px}
   .frac{display:inline-flex; flex-direction:column; vertical-align:middle; text-align:center; font-size:.85em; line-height:1.1}
   .frac>span:first-child{border-bottom:1.5px solid currentColor; padding:0 3px}
   .frac>span:last-child{padding:0 3px}
 
   /* Saisie 2D */
-  #line{position:relative; border-top:2px solid var(--accent); background:var(--panel)}
+  #line{position:relative; border-top:2px solid var(--accent-strong); background:var(--panel)}
   #disp{
     min-height:64px; padding:8px 14px; font-size:28px; color:var(--ink);
     display:flex; align-items:center; overflow-x:auto; overflow-y:hidden; white-space:nowrap; cursor:text;
@@ -67,7 +68,7 @@
   .abs{display:inline-flex; align-items:center; border-left:1.6px solid currentColor; border-right:1.6px solid currentColor; padding:0 .12em; margin:0 .1em}
   .fn{display:inline-flex; align-items:center}
   .pp{transform-origin:center}
-  .cur{display:inline-block; width:2px; height:1.05em; background:var(--accent); margin:0 -1px; flex:none; animation:blink 1s steps(1) infinite}
+  .cur{display:inline-block; width:2px; height:1.05em; background:var(--accent-strong); margin:0 -1px; flex:none; animation:blink 1s steps(1) infinite}
   @keyframes blink{50%{opacity:0}}
   #err{
     position:absolute; right:10px; top:-30px; background:var(--err); color:#fff; font-size:13px;
@@ -101,10 +102,11 @@
 <body>
 <div id="app">
   <header>
-    <h1>Calculs</h1>
+    <h1>Calculs <span id="ver"></span></h1>
     <span id="shChip" class="chip off">2nde</span>
     <button id="modeBtn" class="chip">RAD</button>
     <button id="clrBtn" class="chip">Effacer</button>
+    <button id="updBtn" class="chip" aria-label="Mettre à jour" title="Mettre à jour">↻</button>
   </header>
   <div id="history"></div>
   <div id="line">
@@ -644,6 +646,18 @@ document.addEventListener('keydown',e=>{
   else if(/^[0-9.()+!%]$/.test(k)) act(['c',k]);
   else if(k==='*') act(['c','×']);
   else if(k==='-') act(['c','−']);
+});
+
+// Mise à jour forcée : vide les caches, désinstalle le service worker, recharge depuis le serveur
+const APP_VERSION='2.2';
+$('ver').textContent='v'+APP_VERSION;
+$('updBtn').addEventListener('click',async()=>{
+  const b=$('updBtn'); b.textContent='…'; b.disabled=true;
+  try{
+    if('caches' in window){ const ks=await caches.keys(); await Promise.all(ks.map(k=>caches.delete(k))); }
+    if('serviceWorker' in navigator){ const rs=await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(r=>r.unregister())); }
+  }catch(e){}
+  location.replace(location.pathname+'?v='+Date.now());
 });
 
 $('modeBtn').textContent=mode.toUpperCase();
