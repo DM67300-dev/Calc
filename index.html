@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#f2a33a">
+<title>Calculs</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<style>
+  :root{
+    --bg:#eef0f4; --panel:#ffffff; --ink:#1d2129; --muted:#7a8190; --line:#e3e6ec;
+    --accent:#f2a33a; --accent-ink:#1d2129;
+    --pad:#1f232b; --k-fn:#2e333d; --k-op:#3a404c; --k-num:#4a515f; --k-txt:#ffffff;
+    --err:#d64545;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0; height:100%; background:var(--pad)}
+  body{
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    display:flex; justify-content:center; overscroll-behavior:none;
+    user-select:none; -webkit-user-select:none; touch-action:manipulation;
+  }
+  #app{width:100%; max-width:520px; height:100dvh; display:flex; flex-direction:column; background:var(--panel)}
+  header{
+    background:var(--accent); color:var(--accent-ink);
+    padding:calc(env(safe-area-inset-top) + 8px) 12px 8px;
+    display:flex; align-items:center; gap:8px; font-weight:600;
+  }
+  header h1{font-size:17px; margin:0; flex:1; letter-spacing:.3px}
+  .chip{font-size:12px; font-weight:700; padding:4px 9px; border-radius:999px; background:rgba(0,0,0,.12); border:none; color:inherit; font-family:inherit}
+  .chip.off{visibility:hidden}
+
+  /* Historique */
+  #history{flex:1; overflow-y:auto; background:var(--panel); -webkit-overflow-scrolling:touch}
+  #empty{color:var(--muted); text-align:center; padding:40px 20px; font-size:14px}
+  .item{border-bottom:1px solid var(--line); padding:8px 14px 10px}
+  .expr,.res{padding:2px 0; cursor:pointer; overflow-x:auto; white-space:nowrap}
+  .expr{font-size:20px; color:var(--ink)}
+  .res{font-size:23px; text-align:right; color:var(--ink); font-weight:500}
+  .res .eq{color:var(--muted); margin:0 8px; font-weight:400}
+  .tap{background:#fff3df; border-radius:6px}
+  .frac{display:inline-flex; flex-direction:column; vertical-align:middle; text-align:center; font-size:.85em; line-height:1.1}
+  .frac>span:first-child{border-bottom:1.5px solid currentColor; padding:0 3px}
+  .frac>span:last-child{padding:0 3px}
+
+  /* Saisie 2D */
+  #line{position:relative; border-top:2px solid var(--accent); background:var(--panel)}
+  #disp{
+    min-height:64px; padding:8px 14px; font-size:28px; color:var(--ink);
+    display:flex; align-items:center; overflow-x:auto; overflow-y:hidden; white-space:nowrap; cursor:text;
+  }
+  .row{display:inline-flex; align-items:center; white-space:nowrap; line-height:1.15}
+  .row.empty{min-width:.6em; min-height:.95em; border:1.5px dashed #b5bac4; border-radius:3px; margin:0 .06em; justify-content:center}
+  .ch{display:inline-block}
+  .ch.op{margin:0 .14em}
+  .fr{display:inline-flex; flex-direction:column; align-items:center; margin:0 .12em}
+  .fr>.num{align-self:stretch; justify-content:center; border-bottom:1.6px solid currentColor; padding:0 .15em .06em}
+  .fr>.den{justify-content:center; padding:.06em .15em 0}
+  .sup{display:inline-flex; align-items:center; font-size:.68em; margin-left:.04em}
+  .rad{display:inline-flex; align-items:stretch; margin:0 .06em; position:relative}
+  .rsym{display:inline-block; width:.62em; flex:none}
+  .rsym svg{display:block; width:100%; height:100%; overflow:visible}
+  .ridx{position:absolute; left:-.02em; top:.05em; font-size:.42em}
+  .rarg{border-top:1.6px solid currentColor; padding:.1em .1em 0 .06em}
+  .abs{display:inline-flex; align-items:center; border-left:1.6px solid currentColor; border-right:1.6px solid currentColor; padding:0 .12em; margin:0 .1em}
+  .fn{display:inline-flex; align-items:center}
+  .pp{transform-origin:center}
+  .cur{display:inline-block; width:2px; height:1.05em; background:var(--accent); margin:0 -1px; flex:none; animation:blink 1s steps(1) infinite}
+  @keyframes blink{50%{opacity:0}}
+  #err{
+    position:absolute; right:10px; top:-30px; background:var(--err); color:#fff; font-size:13px;
+    padding:4px 10px; border-radius:6px; opacity:0; transition:opacity .2s; pointer-events:none;
+  }
+  #err.show{opacity:1}
+
+  /* Clavier */
+  #pad{
+    background:var(--pad); display:grid; grid-template-columns:repeat(30,1fr); gap:7px;
+    padding:9px 9px calc(env(safe-area-inset-bottom) + 10px);
+  }
+  .k{
+    position:relative; border:none; border-radius:11px; color:var(--k-txt); grid-column:span 6;
+    height:clamp(44px,6.4vh,62px); font:500 20px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    display:flex; align-items:center; justify-content:center; padding:10px 2px 0;
+  }
+  .k.nav{grid-column:span 5; padding-top:0; height:clamp(40px,5.6vh,54px)}
+  .k:active{filter:brightness(1.35)}
+  .k.fn{background:var(--k-fn); font-size:17px}
+  .k.op{background:var(--k-op); font-size:23px}
+  .k.num{background:var(--k-num); font-size:23px}
+  .k.exe{background:var(--accent); color:var(--accent-ink); font-weight:700; font-size:18px}
+  .k.shift.on{background:var(--accent); color:var(--accent-ink)}
+  .k .l2{position:absolute; top:3px; left:0; right:0; font-size:10.5px; color:var(--accent); font-weight:600; line-height:1}
+  .k.nav .l2{top:2px}
+  body.sh .k .l2{color:#9aa1ad}
+  body.sh .k.has2{outline:1.5px solid var(--accent); outline-offset:-1.5px}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>Calculs</h1>
+    <span id="shChip" class="chip off">2nde</span>
+    <button id="modeBtn" class="chip">RAD</button>
+    <button id="clrBtn" class="chip">Effacer</button>
+  </header>
+  <div id="history"></div>
+  <div id="line">
+    <div id="err"></div>
+    <div id="disp" aria-label="Expression"></div>
+  </div>
+  <div id="pad"></div>
+</div>
+
+<script>
+// ===== ENGINE START =====
+const SYN = 'Erreur de syntaxe';
+const NAMES = [
+  ['arcsin','func','asin'],['arccos','func','acos'],['arctan','func','atan'],
+  ['sin','func','sin'],['cos','func','cos'],['tan','func','tan'],
+  ['sqrt','func','sqrt'],['cbrt','func','cbrt'],['exp','func','exp'],['abs','func','abs'],
+  ['log','func','log'],['ln','func','ln'],['Ans','ans'],
+  ['√','func','sqrt'],['∛','func','cbrt'],['π','const',Math.PI],['e','const',Math.E],
+];
+const OPS = {'+':'+','-':'-','−':'-','*':'*','×':'*','·':'*','/':'/','÷':'/','^':'^','(':'(',')':')','!':'!','%':'%','²':'²','°':'°'};
+
+function tokenize(s){
+  const t=[]; let i=0;
+  while(i<s.length){
+    const c=s[i];
+    if(c===' '){i++; continue;}
+    if(/[0-9.]/.test(c) || c==='ᴇ'){
+      let j=i, num='';
+      while(j<s.length && /[0-9.]/.test(s[j])) num+=s[j++];
+      if((num.match(/\./g)||[]).length>1 || num==='.') throw new Error(SYN);
+      if(s[j]==='ᴇ'){
+        j++; let ex='';
+        if(s[j]==='-'||s[j]==='−'){ex='-'; j++;} else if(s[j]==='+'){j++;}
+        while(j<s.length && /[0-9]/.test(s[j])) ex+=s[j++];
+        if(ex===''||ex==='-') throw new Error(SYN);
+        if(num==='') num='1';
+        num+='e'+ex;
+      }
+      t.push({type:'num', v:parseFloat(num)}); i=j; continue;
+    }
+    const nm = NAMES.find(n=>s.startsWith(n[0],i));
+    if(nm){
+      if(nm[1]==='func') t.push({type:'func', v:nm[2]});
+      else if(nm[1]==='const') t.push({type:'const', v:nm[2]});
+      else t.push({type:'ans'});
+      i+=nm[0].length; continue;
+    }
+    if(OPS[c]){ t.push({type:'op', v:OPS[c]}); i++; continue; }
+    throw new Error(SYN);
+  }
+  return t;
+}
+
+function parse(tokens){
+  let p=0;
+  const peek=()=>tokens[p], next=()=>tokens[p++];
+  const isOp=v=>{const k=peek(); return k && k.type==='op' && k.v===v;};
+  const startsPrimary=k=>k && (k.type==='num'||k.type==='const'||k.type==='func'||k.type==='ans'||(k.type==='op'&&k.v==='('));
+  function closeParen(){ if(isOp(')')) next(); else if(p<tokens.length) throw new Error(SYN); }
+  function expr(){
+    let n=term();
+    while(isOp('+')||isOp('-')){ const o=next().v; const r=term(); n={k:o==='+'?'add':'sub', a:n, b:r}; }
+    return n;
+  }
+  function term(){
+    let n=unary();
+    for(;;){
+      if(isOp('*')||isOp('/')){ const o=next().v; const r=unary(); n={k:o==='*'?'mul':'div', a:n, b:r}; }
+      else if(startsPrimary(peek())){ n={k:'mul', a:n, b:power()}; }   // multiplication implicite : 2π, 3(4+1)
+      else break;
+    }
+    return n;
+  }
+  function unary(){
+    if(isOp('-')){ next(); return {k:'neg', a:unary()}; }
+    if(isOp('+')){ next(); return unary(); }
+    return power();
+  }
+  function power(){
+    const b=postfix();
+    if(isOp('^')){ next(); return {k:'pow', a:b, b:unary()}; }  // associatif à droite
+    return b;
+  }
+  function postfix(){
+    let n=primary();
+    for(;;){
+      if(isOp('!')){ next(); n={k:'fact', a:n}; }
+      else if(isOp('²')){ next(); n={k:'pow', a:n, b:{k:'num', v:2}}; }
+      else if(isOp('%')){ next(); n={k:'pct', a:n}; }
+      else if(isOp('°')){ next(); n={k:'deg', a:n}; }
+      else break;
+    }
+    return n;
+  }
+  function primary(){
+    const k=next();
+    if(!k) throw new Error(SYN);
+    if(k.type==='num'||k.type==='const') return {k:'num', v:k.v};
+    if(k.type==='ans') return {k:'ans'};
+    if(k.type==='op' && k.v==='('){ const n=expr(); closeParen(); return n; }
+    if(k.type==='func'){
+      let a;
+      if(isOp('(')){ next(); a=expr(); closeParen(); } else a=power();   // √4 sans parenthèses
+      return {k:'fn', f:k.v, a};
+    }
+    throw new Error(SYN);
+  }
+  if(!tokens.length) throw new Error(SYN);
+  const n=expr();
+  if(p<tokens.length) throw new Error(SYN);
+  return n;
+}
+
+const snap=v=>Math.abs(v)<1e-14?0:v;
+const toRad=(x,m)=>m==='deg'?x*Math.PI/180:x;
+const fromRad=(x,m)=>m==='deg'?x*180/Math.PI:x;
+const FN = {
+  sin:(x,m)=>snap(Math.sin(toRad(x,m))),
+  cos:(x,m)=>snap(Math.cos(toRad(x,m))),
+  tan:(x,m)=>{ const c=snap(Math.cos(toRad(x,m))); return c===0?NaN:snap(Math.sin(toRad(x,m)))/c; },
+  asin:(x,m)=>fromRad(Math.asin(x),m),
+  acos:(x,m)=>fromRad(Math.acos(x),m),
+  atan:(x,m)=>fromRad(Math.atan(x),m),
+  sqrt:x=>Math.sqrt(x), cbrt:x=>Math.cbrt(x), exp:x=>Math.exp(x), abs:x=>Math.abs(x),
+  ln:x=>x<0?NaN:Math.log(x), log:x=>x<0?NaN:Math.log10(x),
+};
+function ev(n,ctx){
+  switch(n.k){
+    case 'num': return n.v;
+    case 'ans': return ctx.ans;
+    case 'add': return ev(n.a,ctx)+ev(n.b,ctx);
+    case 'sub': return ev(n.a,ctx)-ev(n.b,ctx);
+    case 'mul': return ev(n.a,ctx)*ev(n.b,ctx);
+    case 'div': { const d=ev(n.b,ctx); return d===0?NaN:ev(n.a,ctx)/d; }
+    case 'neg': return -ev(n.a,ctx);
+    case 'pow': return Math.pow(ev(n.a,ctx), ev(n.b,ctx));
+    case 'pct': return ev(n.a,ctx)/100;
+    case 'deg': { const x=ev(n.a,ctx); return ctx.mode==='deg'?x:x*Math.PI/180; }
+    case 'fact': {
+      const x=ev(n.a,ctx);
+      if(!Number.isInteger(x)||x<0) return NaN;
+      if(x>170) return Infinity;
+      let r=1; for(let i=2;i<=x;i++) r*=i; return r;
+    }
+    case 'fn': return FN[n.f](ev(n.a,ctx), ctx.mode);
+  }
+  throw new Error(SYN);
+}
+function evaluate(s,ctx){ return ev(parse(tokenize(s)),ctx); }
+
+function fmt(x){
+  if(Number.isNaN(x)) return 'Indéfini';
+  if(!isFinite(x)) return x>0?'∞':'−∞';
+  if(x===0) return '0';
+  const r=Number(x.toPrecision(10)), a=Math.abs(r);
+  if(a>=1e10 || a<1e-6){
+    let [m,e]=r.toExponential(9).split('e');
+    m=m.replace(/\.?0+$/,'');
+    return (m+'ᴇ'+(+e)).replace(/-/g,'−');
+  }
+  return String(r).replace(/-/g,'−');
+}
+// Fraction exacte p/q (q ≤ 10000) si le résultat est rationnel « simple »
+function toFrac(x){
+  if(!isFinite(x) || Number.isInteger(x) || Math.abs(x)>1e9) return null;
+  const sg=x<0?-1:1, a=Math.abs(x);
+  let h0=0,h1=1,k0=1,k1=0,b=a;
+  for(let i=0;i<25;i++){
+    const ai=Math.floor(b);
+    [h0,h1]=[h1,ai*h1+h0]; [k0,k1]=[k1,ai*k1+k0];
+    if(k1>10000) return null;
+    if(Math.abs(a-h1/k1) < 1e-12*Math.max(1,a)) return k1===1?null:[sg*h1,k1];
+    const f=b-ai; if(f<1e-15) return null; b=1/f;
+  }
+  return null;
+}
+const finiteDecimal=q=>{ while(q%2===0) q/=2; while(q%5===0) q/=5; return q===1; };
+// ===== ENGINE END =====
+
+// ===== ÉDITEUR 2D =====
+// Une « ligne » (row) contient des éléments : caractères {t:'c'} ou structures
+// frac (num/den), pow (exp), rad (arg, idx), fn (name, arg).
+const CHILD_KEYS=['num','den','exp','arg'];
+function Row(parent){ return {items:[], parent}; }
+function C(v){ return {t:'c', v}; }
+function newStruct(t, opts={}){
+  const it={t};
+  if(opts.name) it.name=opts.name;
+  if(opts.idx) it.idx=opts.idx;
+  if(t==='frac'){ it.num=Row(it); it.den=Row(it); }
+  else if(t==='pow'){ it.exp=Row(it); }
+  else { it.arg=Row(it); }
+  return it;
+}
+function kids(it){
+  switch(it.t){ case 'frac': return [it.num,it.den]; case 'pow': return [it.exp]; case 'rad': case 'fn': return [it.arg]; default: return []; }
+}
+// Sérialisation JSON (sans pointeurs parents) pour l'historique
+function toJ(row){
+  return row.items.map(it=>{
+    if(it.t==='c') return it.v;
+    const o={t:it.t};
+    if(it.name) o.name=it.name;
+    if(it.idx) o.idx=it.idx;
+    for(const k of CHILD_KEYS) if(it[k]) o[k]=toJ(it[k]);
+    return o;
+  });
+}
+function fromJ(arr,row){
+  for(const x of arr){
+    let it;
+    if(typeof x==='string') it=C(x);
+    else { it=newStruct(x.t,{name:x.name, idx:x.idx}); for(const k of CHILD_KEYS) if(x[k]) fromJ(x[k], it[k]); }
+    it.row=row; row.items.push(it);
+  }
+  return row;
+}
+// Conversion en texte linéaire pour le moteur de calcul
+function ser(row){
+  return row.items.map(it=>{
+    switch(it.t){
+      case 'c': return it.v;
+      case 'frac': return '(('+ser(it.num)+')/('+ser(it.den)+'))';
+      case 'pow': return '^('+ser(it.exp)+')';
+      case 'rad': return (it.idx==='3'?'∛(':'√(')+ser(it.arg)+')';
+      case 'fn': return it.name+'('+ser(it.arg)+')';
+    }
+  }).join('');
+}
+
+let root=Row(null), cur={row:root, i:0};
+
+function insItems(arr){ const {row,i}=cur; arr.forEach(it=>it.row=row); row.items.splice(i,0,...arr); cur.i+=arr.length; }
+function insChar(v){ insItems([C(v)]); }
+function insFrac(){
+  // Comme NumWorks : l'opérande qui précède le curseur devient le numérateur
+  const {row,i}=cur; let j=i, depth=0;
+  while(j>0){
+    const it=row.items[j-1];
+    if(it.t==='c'){
+      if(it.v===')') depth++;
+      else if(it.v==='('){ if(depth===0) break; depth--; }
+      else if(depth===0 && '+−×'.includes(it.v)) break;
+    }
+    j--;
+  }
+  const f=newStruct('frac');
+  const taken=row.items.splice(j,i-j);
+  taken.forEach(it=>it.row=f.num); f.num.items=taken;
+  f.row=row; row.items.splice(j,0,f);
+  cur = taken.length ? {row:f.den, i:0} : {row:f.num, i:0};
+}
+function isEmptyStruct(it){ return kids(it).every(k=>k.items.length===0); }
+
+function moveLeft(){
+  const {row,i}=cur;
+  if(i>0){
+    const it=row.items[i-1];
+    if(it.t!=='c'){ const k=it.t==='frac'?it.num:kids(it)[0]; cur={row:k, i:k.items.length}; }
+    else cur.i--;
+    return;
+  }
+  const p=row.parent; if(p) cur={row:p.row, i:p.row.items.indexOf(p)};
+}
+function moveRight(){
+  const {row,i}=cur;
+  if(i<row.items.length){
+    const it=row.items[i];
+    if(it.t!=='c') cur={row:kids(it)[0], i:0}; else cur.i++;
+    return;
+  }
+  const p=row.parent; if(p) cur={row:p.row, i:p.row.items.indexOf(p)+1};
+}
+function moveUp(){
+  let r=cur.row;
+  while(r.parent){
+    const p=r.parent;
+    if(p.t==='frac' && r===p.den){ cur={row:p.num, i:Math.min(cur.row===r?cur.i:Infinity, p.num.items.length)}; return; }
+    r=p.row;
+  }
+  const {row,i}=cur, nx=row.items[i], pv=row.items[i-1];
+  if(nx && nx.t==='pow') cur={row:nx.exp, i:0};
+  else if(pv && pv.t==='pow') cur={row:pv.exp, i:pv.exp.items.length};
+}
+function moveDown(){
+  let r=cur.row;
+  while(r.parent){
+    const p=r.parent;
+    if(p.t==='frac' && r===p.num){ cur={row:p.den, i:Math.min(cur.row===r?cur.i:Infinity, p.den.items.length)}; return; }
+    if(p.t==='pow'){ cur={row:p.row, i:p.row.items.indexOf(p)+1}; return; }
+    r=p.row;
+  }
+}
+function del(){
+  const {row,i}=cur;
+  if(i>0){
+    const it=row.items[i-1];
+    if(it.t==='c' || isEmptyStruct(it)){ row.items.splice(i-1,1); cur.i--; }
+    else { const k=it.t==='frac'?it.den:kids(it)[0]; cur={row:k, i:k.items.length}; }  // on entre dans la structure
+    return;
+  }
+  // Au début d'une case : on défait la structure en gardant son contenu
+  const p=row.parent; if(!p) return;
+  const pr=p.row, pi=pr.items.indexOf(p);
+  const merged=[]; let pos=0;
+  for(const k of kids(p)){ if(k===row) pos=merged.length; merged.push(...k.items); }
+  merged.forEach(it=>it.row=pr);
+  pr.items.splice(pi,1,...merged);
+  cur={row:pr, i:pi+pos};
+}
+
+// ----- Rendu -----
+const OPCH='+−×';
+let reg=[];
+const RAD_SVG='<svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M0,58 L22,48 L50,99 L92,0.8 L100,0.8" fill="none" stroke="currentColor" stroke-width="1.6" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>';
+
+function el(cls,txt){ const s=document.createElement('span'); s.className=cls; if(txt!==undefined) s.textContent=txt; return s; }
+function renderRow(row, ia){
+  const r=el('row');
+  if(!row.items.length && row.parent) r.classList.add('empty');
+  if(ia) r.dataset.r=reg.push({row})-1;
+  const showCur=ia && cur.row===row;
+  row.items.forEach((it,idx)=>{
+    if(showCur && cur.i===idx) r.appendChild(el('cur'));
+    const e=renderItem(it,ia);
+    // Signe unaire (début de case, après un opérateur ou une parenthèse) : pas d'espacement
+    const pv=row.items[idx-1];
+    if(it.t==='c' && (it.v==='−'||it.v==='+') && (!pv || (pv.t==='c' && '+−×(ᴇ'.includes(pv.v)))) e.classList.remove('op');
+    if(ia) e.dataset.k=reg.push({row, i:idx})-1;
+    r.appendChild(e);
+  });
+  if(showCur && cur.i===row.items.length) r.appendChild(el('cur'));
+  return r;
+}
+function renderItem(it, ia){
+  switch(it.t){
+    case 'c': {
+      const cls='ch'+((it.v==='('||it.v===')')?' pp':'')+(OPCH.includes(it.v)?' op':'');
+      return el(cls, it.v);
+    }
+    case 'frac': {
+      const s=el('fr'), n=renderRow(it.num,ia), d=renderRow(it.den,ia);
+      n.classList.add('num'); d.classList.add('den'); s.append(n,d); return s;
+    }
+    case 'pow': { const s=el('sup'); s.append(renderRow(it.exp,ia)); return s; }
+    case 'rad': {
+      const s=el('rad');
+      if(it.idx) s.append(el('ridx',it.idx));
+      const sym=el('rsym'); sym.innerHTML=RAD_SVG; s.append(sym);
+      const a=renderRow(it.arg,ia); a.classList.add('rarg'); s.append(a); return s;
+    }
+    case 'fn': {
+      if(it.name==='abs'){ const s=el('abs'); s.append(renderRow(it.arg,ia)); return s; }
+      const s=el('fn'); s.append(el('fname',it.name), el('ch pp','('), renderRow(it.arg,ia), el('ch pp',')')); return s;
+    }
+  }
+}
+// Ajustements après mise en page : exposants surélevés, parenthèses étirées
+function setScale(p,h){ p.style.transform=''; const ph=p.getBoundingClientRect().height; if(ph && h>ph*1.15) p.style.transform=`scaleY(${(h/ph).toFixed(3)})`; }
+function stretch(c){
+  c.querySelectorAll('.sup').forEach(s=>{
+    let b=s.previousElementSibling; if(b && b.classList.contains('cur')) b=b.previousElementSibling;
+    const bh=b?b.getBoundingClientRect().height:s.getBoundingClientRect().height;
+    s.style.paddingBottom=(bh*0.72)+'px';
+  });
+  c.querySelectorAll('.row').forEach(row=>{
+    const ch=[...row.children].filter(x=>!x.classList.contains('cur'));
+    const range=(a,b)=>{
+      let h=0; for(let k=a+1;k<b;k++) h=Math.max(h, ch[k].getBoundingClientRect().height);
+      if(h===0) return;
+      if(a>=0) setScale(ch[a],h); if(b<ch.length) setScale(ch[b],h);
+    };
+    const st=[];
+    ch.forEach((x,k)=>{ if(!x.classList.contains('pp')) return; if(x.textContent==='(') st.push(k); else range(st.length?st.pop():-1, k); });
+    while(st.length) range(st.pop(), ch.length);
+  });
+  c.querySelectorAll('.fn').forEach(f=>{
+    const arg=f.querySelector(':scope>.row'); const h=arg.getBoundingClientRect().height;
+    f.querySelectorAll(':scope>.pp').forEach(p=>setScale(p,h));
+  });
+}
+
+// ===== INTERFACE =====
+const $=id=>document.getElementById(id);
+const dispEl=$('disp'), histEl=$('history'), padEl=$('pad');
+const store={
+  get(k,d){ try{ const v=localStorage.getItem(k); return v===null?d:JSON.parse(v); }catch(e){ return d; } },
+  set(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }
+};
+let hist=store.get('calc.h2',null);
+if(!hist){ // reprise de l'historique de la v1 (expressions en texte)
+  hist=store.get('calc.history',[]).map(h=>({tree:Array.from(h.expr), val:h.val}));
+  store.set('calc.h2',hist);
+}
+let mode=store.get('calc.mode','rad');
+let ans=Number(store.get('calc.ans','0'));
+let shift=false;
+
+const KEYS=[
+  [{l:'2nde',a:'shift',c:'fn shift nav'},{l:'◀',a:'left',c:'fn nav'},{l:'▲',a:'up',c:'fn nav'},{l:'▼',a:'down',c:'fn nav'},{l:'▶',a:'right',c:'fn nav'},{l:'⌫',a:'del',l2:'AC',a2:'clear',c:'fn nav'}],
+  [{l:'x²',a:'sq',l2:'x!',a2:['c','!']},{l:'xʸ',a:'pow',l2:'%',a2:['c','%']},{l:'√',a:['rad'],l2:'∛',a2:['rad','3']},{l:'eˣ',a:'exp',l2:'e',a2:['c','e']},{l:'ln',a:['fn','ln'],l2:'|x|',a2:['fn','abs']}],
+  [{l:'sin',a:['fn','sin'],l2:'sin⁻¹',a2:['fn','arcsin']},{l:'cos',a:['fn','cos'],l2:'cos⁻¹',a2:['fn','arccos']},{l:'tan',a:['fn','tan'],l2:'tan⁻¹',a2:['fn','arctan']},{l:'π',a:['c','π'],l2:'°',a2:['c','°']},{l:'log',a:['fn','log'],l2:'10ˣ',a2:'tenpow'}],
+  ['7','8','9',{l:'(',a:['c','('],c:'op'},{l:')',a:['c',')'],c:'op'}],
+  ['4','5','6',{l:'×',a:['c','×'],c:'op'},{l:'÷',a:'frac',c:'op'}],
+  ['1','2','3',{l:'+',a:['c','+'],c:'op'},{l:'−',a:['c','−'],c:'op'}],
+  ['0',{l:'.',a:['c','.'],c:'num'},{l:'×10ˣ',a:['c','ᴇ'],c:'num'},{l:'Ans',a:['c','Ans'],c:'num'},{l:'EXE',a:'exe',c:'exe'}],
+];
+
+function buildPad(){
+  padEl.innerHTML='';
+  for(const row of KEYS) for(let k of row){
+    if(typeof k==='string') k={l:k,a:['c',k],c:'num'};
+    const b=document.createElement('button');
+    b.className='k '+(k.c||'fn')+(k.l2?' has2':'');
+    if(k.a==='shift' && shift) b.classList.add('on');
+    b.innerHTML=(k.l2?`<span class="l2">${shift?k.l:k.l2}</span>`:'')+`<span>${shift&&k.l2?k.l2:k.l}</span>`;
+    b.addEventListener('pointerdown',e=>{ e.preventDefault(); press(k); });
+    padEl.appendChild(b);
+  }
+}
+function press(k){
+  try{ navigator.vibrate && navigator.vibrate(6); }catch(e){}
+  if(k.a==='shift'){ shift=!shift; refreshShift(); return; }
+  const a=(shift && k.a2)?k.a2:k.a;
+  if(shift){ shift=false; refreshShift(); }
+  act(a);
+}
+function refreshShift(){ document.body.classList.toggle('sh',shift); $('shChip').classList.toggle('off',!shift); buildPad(); }
+
+function act(a){
+  const [k,v]=Array.isArray(a)?a:[a];
+  const wantsAns = ['sq','pow','frac'].includes(k) || (k==='c' && ['!','%','×','+'].includes(v));
+  if(wantsAns && cur.row===root && root.items.length===0 && hist.length) insChar('Ans');
+  switch(k){
+    case 'c': insChar(v); break;
+    case 'sq': { const p=newStruct('pow'); fromJ(['2'],p.exp); insItems([p]); break; }
+    case 'pow': { const p=newStruct('pow'); insItems([p]); cur={row:p.exp, i:0}; break; }
+    case 'exp': insChar('e'); { const p=newStruct('pow'); insItems([p]); cur={row:p.exp, i:0}; } break;
+    case 'tenpow': insChar('1'); insChar('0'); { const p=newStruct('pow'); insItems([p]); cur={row:p.exp, i:0}; } break;
+    case 'frac': insFrac(); break;
+    case 'rad': { const r=newStruct('rad',{idx:v}); insItems([r]); cur={row:r.arg, i:0}; break; }
+    case 'fn': { const f=newStruct('fn',{name:v}); insItems([f]); cur={row:f.arg, i:0}; break; }
+    case 'left': moveLeft(); break;
+    case 'right': moveRight(); break;
+    case 'up': moveUp(); break;
+    case 'down': moveDown(); break;
+    case 'del': del(); break;
+    case 'clear': root=Row(null); cur={row:root,i:0}; break;
+    case 'exe': exe(); return;
+  }
+  render();
+}
+
+function render(){
+  reg=[]; dispEl.innerHTML='';
+  dispEl.appendChild(renderRow(root,true));
+  stretch(dispEl);
+  const c=dispEl.querySelector('.cur');
+  if(c){ const d=dispEl.getBoundingClientRect(), r=c.getBoundingClientRect();
+    if(r.right>d.right-14) dispEl.scrollLeft+=r.right-d.right+30;
+    else if(r.left<d.left+14) dispEl.scrollLeft-=d.left-r.left+30; }
+}
+dispEl.addEventListener('pointerdown',e=>{
+  e.preventDefault();
+  const t=e.target.closest('[data-k],[data-r]');
+  if(!t){ cur={row:root, i:root.items.length}; render(); return; }
+  const rc=t.getBoundingClientRect(), after=e.clientX>rc.left+rc.width/2;
+  if(t.dataset.k!==undefined){ const p=reg[+t.dataset.k]; cur={row:p.row, i:p.i+(after?1:0)}; }
+  else { const p=reg[+t.dataset.r]; cur={row:p.row, i:after?p.row.items.length:0}; }
+  render();
+});
+
+let errT;
+function showErr(msg){ const e=$('err'); e.textContent=msg; e.classList.add('show'); clearTimeout(errT); errT=setTimeout(()=>e.classList.remove('show'),1800); }
+
+function exe(){
+  let tree=toJ(root);
+  if(!tree.length){ if(!hist.length) return; tree=hist[hist.length-1].tree; }
+  const text=ser(fromJ(tree,Row(null)));
+  let val;
+  try{ val=evaluate(text,{mode,ans}); }catch(e){ showErr(e.message); render(); return; }
+  hist.push({tree, val:String(val)});
+  if(hist.length>200) hist=hist.slice(-200);
+  if(isFinite(val)){ ans=val; store.set('calc.ans',String(val)); }
+  store.set('calc.h2',hist);
+  root=Row(null); cur={row:root,i:0};
+  renderHist(); render();
+}
+
+function resultHTML(val){
+  const f=toFrac(val);
+  if(!f) return fmt(val);
+  const [p,q]=f, sign=p<0?'−':'';
+  return `${sign}<span class="frac"><span>${Math.abs(p)}</span><span>${q}</span></span><span class="eq">${finiteDecimal(q)?'=':'≈'}</span>${fmt(val)}`;
+}
+function renderHist(){
+  if(!hist.length){ histEl.innerHTML='<div id="empty">Tape un calcul puis EXE.<br>Touche une ligne de l\'historique pour la réutiliser.</div>'; return; }
+  histEl.innerHTML='';
+  hist.forEach((h,i)=>{
+    const item=document.createElement('div'); item.className='item';
+    const ex=document.createElement('div'); ex.className='expr'; ex.dataset.i=i;
+    ex.appendChild(renderRow(fromJ(h.tree,Row(null)),false));
+    const rs=document.createElement('div'); rs.className='res'; rs.dataset.r=i; rs.innerHTML=resultHTML(Number(h.val));
+    item.append(ex,rs); histEl.appendChild(item);
+  });
+  stretch(histEl);
+  histEl.scrollTop=histEl.scrollHeight;
+}
+histEl.addEventListener('click',e=>{
+  const x=e.target.closest('.expr,.res'); if(!x) return;
+  x.classList.add('tap'); setTimeout(()=>x.classList.remove('tap'),250);
+  if(x.dataset.i!==undefined){ insItems(fromJ(hist[+x.dataset.i].tree,Row(null)).items); render(); return; }
+  const val=Number(hist[+x.dataset.r].val);
+  if(!isFinite(val)) return;
+  const f=toFrac(val);
+  if(f){
+    if(f[0]<0) insChar('−');
+    const fr=newStruct('frac'); fromJ(Array.from(String(Math.abs(f[0]))),fr.num); fromJ(Array.from(String(f[1])),fr.den);
+    insItems([fr]);
+  } else insItems(Array.from(fmt(val)).map(C));
+  render();
+});
+
+$('modeBtn').addEventListener('click',()=>{ mode=mode==='rad'?'deg':'rad'; store.set('calc.mode',mode); $('modeBtn').textContent=mode.toUpperCase(); });
+let clrArm=null;
+$('clrBtn').addEventListener('click',()=>{
+  const b=$('clrBtn');
+  if(!clrArm){ b.textContent='Confirmer ?'; clrArm=setTimeout(()=>{ b.textContent='Effacer'; clrArm=null; },2500); return; }
+  clearTimeout(clrArm); clrArm=null; b.textContent='Effacer';
+  hist=[]; store.set('calc.h2',hist); renderHist();
+});
+// Clavier physique (PC ou clavier Bluetooth)
+document.addEventListener('keydown',e=>{
+  const map={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',Backspace:'del',Enter:'exe',Escape:'clear','/':'frac','^':'pow'};
+  const k=e.key;
+  if(map[k]){ e.preventDefault(); act(map[k]); }
+  else if(/^[0-9.()+!%]$/.test(k)) act(['c',k]);
+  else if(k==='*') act(['c','×']);
+  else if(k==='-') act(['c','−']);
+});
+
+$('modeBtn').textContent=mode.toUpperCase();
+buildPad(); renderHist(); render();
+
+if('serviceWorker' in navigator && (location.protocol==='https:' || location.hostname==='localhost')){
+  navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
